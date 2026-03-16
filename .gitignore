@@ -15,4 +15,4 @@ batch_prompt/
 *.png
 *.jpg
 *.jpeg
-!data/
+!data/logo.png

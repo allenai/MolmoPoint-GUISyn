@@ -1,4 +1,4 @@
-# MolmoP-PointSyn
+# <img src="data/logo.png" alt="logo" width="32" style="vertical-align: middle;"> MolmoP-PointSyn
 
 Synthetic grounding data generation pipeline for training GUI agents. Given a text context description (e.g., "MacOS system, using VSCode") or a reference screenshot image, the pipeline uses an LLM to generate self-contained HTML, renders it as a screenshot, automatically extracts bounding boxes for all visible UI elements, and then annotates each element with semantic names and interaction intents.
 
