@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grounding Annotation Visualizer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #111827; color: #e0e0e0;
+      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: #1f2937; padding: 10px 16px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid #374151; flex-shrink: 0;
+    }
+    .header h1 { font-size: 15px; font-weight: 700; color: #f87171; white-space: nowrap; }
+    .input-row { display: flex; gap: 8px; flex: 1; align-items: center; }
+    .input-row input {
+      flex: 1; padding: 6px 10px; border-radius: 6px;
+      background: #111827; border: 1px solid #374151; color: #e0e0e0;
+      font-size: 12px; font-family: monospace;
+    }
+    .input-row input:focus { outline: none; border-color: #f87171; }
+    .btn {
+      padding: 6px 14px; background: #f87171; color: #111;
+      border: none; border-radius: 6px; cursor: pointer; font-size: 12px;
+      font-weight: 600; white-space: nowrap;
+    }
+    .btn:hover { background: #ef4444; }
+    .btn.secondary {
+      background: #1f2937; color: #9ca3af;
+      border: 1px solid #374151;
+    }
+    .btn.secondary:hover { background: #374151; color: #e0e0e0; }
+
+    /* ── Stats bar ── */
+    .stats {
+      padding: 5px 16px; background: #1f2937; font-size: 11px; color: #6b7280;
+      border-bottom: 1px solid #374151; flex-shrink: 0;
+      display: flex; gap: 16px; align-items: center;
+    }
+    .stats .stat-id { font-family: monospace; color: #9ca3af; font-size: 11px; }
+    .stat-annotated { color: #34d399; }
+    .stat-unannotated { color: #fbbf24; }
+
+    /* ── Main layout ── */
+    .content { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Image panel ── */
+    .image-panel {
+      flex: 1; overflow: auto; padding: 16px;
+      display: flex; align-items: flex-start; justify-content: center;
+    }
+    .image-wrapper { position: relative; display: inline-block; line-height: 0; }
+    .screenshot { display: block; max-width: 100%; height: auto; user-select: none; }
+
+    /* ── Bbox overlays ── */
+    .bbox {
+      position: absolute; cursor: pointer;
+      background: transparent; border: 2px solid;
+      transition: background 0.1s;
+    }
+    .bbox.annotated   { border-color: rgba(52, 211, 153, 0.75); }
+    .bbox.unannotated { border-color: rgba(251, 191, 36,  0.7);  }
+    .bbox:hover { background: rgba(255, 255, 255, 0.07); z-index: 10; }
+    .bbox.annotated:hover   { border-color: #34d399; }
+    .bbox.unannotated:hover { border-color: #fbbf24; }
+    .bbox.active {
+      background: rgba(255, 255, 255, 0.1);
+      z-index: 11;
+      outline: 1px solid rgba(255,255,255,0.3);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px; background: #1f2937;
+      border-left: 1px solid #374151;
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 9px 12px; border-bottom: 1px solid #374151;
+      font-size: 11px; font-weight: 700; color: #6b7280;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .sidebar-search {
+      padding: 7px 10px; border-bottom: 1px solid #374151;
+    }
+    .sidebar-search input {
+      width: 100%; padding: 5px 8px;
+      background: #111827; border: 1px solid #374151;
+      border-radius: 4px; color: #e0e0e0; font-size: 12px;
+    }
+    .sidebar-search input:focus { outline: none; border-color: #f87171; }
+    .element-list { flex: 1; overflow-y: auto; }
+    .element-item {
+      padding: 7px 10px; border-bottom: 1px solid #1a2333;
+      cursor: pointer; font-size: 12px; transition: background 0.1s;
+      display: flex; gap: 6px; align-items: flex-start;
+    }
+    .element-item:hover { background: #253347; }
+    .element-item.active { background: #1e3a5f; }
+    .item-dot { font-size: 8px; margin-top: 3px; flex-shrink: 0; }
+    .element-item.annotated   .item-dot { color: #34d399; }
+    .element-item.unannotated .item-dot { color: #fbbf24; }
+    .item-text { min-width: 0; }
+    .item-label {
+      color: #d1d5db; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; font-size: 11px; font-family: monospace;
+    }
+    .item-name {
+      color: #9ca3af; font-size: 11px; margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ── Floating tooltip ── */
+    .tooltip {
+      position: fixed; z-index: 9999; pointer-events: none;
+      background: #1f2937; border: 1px solid #374151;
+      border-radius: 8px; padding: 12px 14px; max-width: 400px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      font-size: 12px; line-height: 1.5; display: none;
+    }
+    .tooltip.visible { display: block; }
+    .tooltip-label {
+      font-family: monospace; font-size: 11px;
+      color: #f87171; margin-bottom: 5px; word-break: break-word;
+    }
+    .tooltip-name {
+      font-size: 14px; font-weight: 700; color: #f9fafb; margin-bottom: 6px;
+    }
+    .tooltip-section {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: #6b7280; margin-top: 8px; margin-bottom: 4px;
+    }
+    .intent-list { list-style: none; }
+    .intent-list li {
+      padding: 2px 0 2px 14px; position: relative; color: #d1d5db; font-size: 12px;
+    }
+    .intent-list li::before { content: '›'; position: absolute; left: 2px; color: #34d399; }
+    .html-snippet {
+      background: #111827; border-radius: 4px; padding: 7px 9px;
+      font-family: monospace; font-size: 10px; color: #7dd3fc;
+      max-height: 72px; overflow: hidden; word-break: break-all;
+      white-space: pre-wrap; margin-top: 3px;
+    }
+    .no-anno-note { color: #6b7280; font-size: 11px; font-style: italic; margin-top: 4px; }
+
+    /* ── Empty / loading states ── */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; height: 100%; gap: 10px; color: #4b5563; text-align: center;
+    }
+    .empty-state .icon { font-size: 40px; }
+    .empty-state p { font-size: 13px; line-height: 1.6; }
+    .empty-state code {
+      background: #1f2937; padding: 4px 10px; border-radius: 4px;
+      font-size: 12px; color: #9ca3af; display: inline-block; margin-top: 4px;
+    }
+    .loading {
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; gap: 8px; color: #6b7280;
+    }
+    .spinner {
+      width: 18px; height: 18px; border: 2px solid #374151;
+      border-top-color: #f87171; border-radius: 50%;
+      animation: spin 0.7s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #111827; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ───────────────────────────────────────────────────── -->
+<div class="header">
+  <h1>Grounding Visualizer</h1>
+  <div class="input-row">
+    <input type="text" id="example-input"
+           placeholder="Example ID  (e.g. grounding-claudesonn-…)"
+           value="" />
+    <button class="btn" id="load-btn">Load</button>
+  </div>
+  <label class="btn secondary" title="Open example folder directly — no server required">
+    📂 Open Folder
+    <input type="file" id="dir-input" webkitdirectory style="display:none">
+  </label>
+</div>
+
+<!-- ── Stats bar ─────────────────────────────────────────────────── -->
+<div class="stats" id="stats" style="display:none">
+  <span class="stat-id"   id="stat-id"></span>
+  <span class="stat-annotated"   id="stat-annotated"></span>
+  <span class="stat-unannotated" id="stat-unannotated"></span>
+</div>
+
+<!-- ── Main content ──────────────────────────────────────────────── -->
+<div class="content">
+
+  <div class="image-panel" id="image-panel">
+    <div class="empty-state">
+      <div class="icon">🖼️</div>
+      <p>Enter an example ID and click <b>Load</b>,<br>or pick a folder with <b>📂 Open Folder</b>.</p>
+      <p style="font-size:11px; margin-top:8px">
+        <b>Tip:</b> for the Load button, serve the project root with<br>
+        <code>python -m http.server 8080</code><br>
+        then open <code>http://localhost:8080/visualize.html</code>
+      </p>
+    </div>
+  </div>
+
+  <div class="sidebar" id="sidebar" style="display:none">
+    <div class="sidebar-header">
+      Elements &nbsp;<span id="sidebar-count" style="font-weight:400;color:#4b5563"></span>
+    </div>
+    <div class="sidebar-search">
+      <input type="text" id="search-input" placeholder="Search by label or name…">
+    </div>
+    <div class="element-list" id="element-list"></div>
+  </div>
+
+</div>
+
+<!-- ── Floating tooltip ──────────────────────────────────────────── -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let currentBboxes = [];
+let activeIdx     = -1;
+let imgOrigW = 0, imgOrigH = 0;
+let filterQuery = '';
+let resizeObserver = null;
+
+const tooltip   = document.getElementById('tooltip');
+const statsEl   = document.getElementById('stats');
+const imagePanel = document.getElementById('image-panel');
+const sidebar   = document.getElementById('sidebar');
+const elemList  = document.getElementById('element-list');
+
+// ── Tooltip follow mouse ───────────────────────────────────────────────────
+document.addEventListener('mousemove', e => {
+  if (!tooltip.classList.contains('visible')) return;
+  let x = e.clientX + 18, y = e.clientY - 12;
+  const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+  if (x + tw > window.innerWidth  - 8) x = e.clientX - tw - 14;
+  if (y + th > window.innerHeight - 8) y = e.clientY - th - 8;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top  = y + 'px';
+});
+
+// ── Load via folder picker (no server needed) ──────────────────────────────
+document.getElementById('dir-input').addEventListener('change', function () {
+  const files = Array.from(this.files);
+  let imgFile = null, bboxesFile = null, annotatedFile = null;
+
+  for (const f of files) {
+    const name = f.name;
+    if (name === 'annotated_bboxes.json')              annotatedFile = f;
+    else if (name.endsWith('_bboxes.json'))            bboxesFile    = f;
+    else if (name.endsWith('.png') && !name.endsWith('_bbox.png')) imgFile = f;
+  }
+
+  if (!imgFile || !bboxesFile) {
+    alert('Could not find required files (screenshot .png + *_bboxes.json) in the selected folder.');
+    return;
+  }
+
+  const exampleId = bboxesFile.name.replace('_bboxes.json', '');
+  document.getElementById('example-input').value = exampleId;
+
+  Promise.all([
+    readAsDataURL(imgFile),
+    readAsJSON(bboxesFile),
+    annotatedFile ? readAsJSON(annotatedFile) : Promise.resolve(null),
+  ]).then(([imgUrl, bboxes, annotated]) => render(exampleId, imgUrl, bboxes, annotated));
+});
+
+function readAsDataURL(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function readAsJSON(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => { try { res(JSON.parse(r.result)); } catch(e) { rej(e); } };
+    r.onerror = rej;
+    r.readAsText(file);
+  });
+}
+
+// ── Load via HTTP server ───────────────────────────────────────────────────
+document.getElementById('load-btn').addEventListener('click', loadExample);
+document.getElementById('example-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadExample();
+});
+
+async function loadExample() {
+  const raw = document.getElementById('example-input').value.trim();
+  if (!raw) return;
+  const exampleId = raw.split(/[\\/]/).filter(Boolean).pop();
+
+  imagePanel.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
+
+  const base = `output/data/${exampleId}`;
+  try {
+    const [bboxes, annotated] = await Promise.all([
+      fetchJSON(`${base}/${exampleId}_bboxes.json`),
+      fetchJSON(`${base}/annotated_bboxes.json`).catch(() => null),
+    ]);
+    const imgSrc = `${base}/${exampleId}.png`;
+    render(exampleId, imgSrc, bboxes, annotated);
+  } catch (err) {
+    imagePanel.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">⚠️</div>
+        <p style="color:#f87171">Failed to load: ${esc(err.message)}</p>
+        <p style="font-size:11px; margin-top:8px">
+          Make sure a local server is running from the project root.<br>
+          <code>python -m http.server 8080</code>
+        </p>
+      </div>`;
+  }
+}
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText} — ${url}`);
+  return r.json();
+}
+
+// ── Core render ────────────────────────────────────────────────────────────
+function render(exampleId, imgSrc, bboxes, annotated) {
+  // Merge annotated data if present
+  if (annotated && annotated.length) {
+    const amap = {};
+    for (const a of annotated) if (a.label) amap[a.label] = a;
+    bboxes = bboxes.map(b => {
+      const a = amap[b.label];
+      return a ? { ...b, name: a.name, intent: a.intent } : b;
+    });
+  }
+
+  // Only keep annotated boxes
+  bboxes = bboxes.filter(b => b.name);
+
+  currentBboxes = bboxes;
+  activeIdx     = -1;
+
+  // Stats
+  const nAnno = bboxes.length;
+  statsEl.style.display = '';
+  document.getElementById('stat-id').textContent = exampleId;
+  document.getElementById('stat-annotated').textContent   = `✓ ${nAnno} annotated`;
+  document.getElementById('stat-unannotated').textContent =
+    nAnno < bboxes.length ? `○ ${bboxes.length - nAnno} unannotated` : '';
+
+  // Build image wrapper
+  imagePanel.innerHTML = '';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'image-wrapper';
+
+  const img = document.createElement('img');
+  img.className = 'screenshot';
+  img.alt = exampleId;
+  // Leave room for the sidebar
+  img.style.maxWidth = '100%';
+
+  img.addEventListener('load', () => {
+    imgOrigW = img.naturalWidth;
+    imgOrigH = img.naturalHeight;
+    placeBoxes(wrapper, img);
+
+    // Reposition on container resize
+    if (resizeObserver) resizeObserver.disconnect();
+    resizeObserver = new ResizeObserver(() => repositionBoxes(wrapper, img));
+    resizeObserver.observe(img);
+  });
+  img.src = imgSrc;
+
+  wrapper.appendChild(img);
+  imagePanel.appendChild(wrapper);
+
+  // Sidebar
+  buildSidebar(bboxes);
+}
+
+// ── Box overlay helpers ────────────────────────────────────────────────────
+function scaleBox(b, img) {
+  const sx = img.offsetWidth  / imgOrigW;
+  const sy = img.offsetHeight / imgOrigH;
+  return {
+    left:   (b.x_center - b.width  / 2) * sx,
+    top:    (b.y_center - b.height / 2) * sy,
+    width:  b.width  * sx,
+    height: b.height * sy,
+  };
+}
+
+function placeBoxes(wrapper, img) {
+  currentBboxes.forEach((b, idx) => {
+    const div = document.createElement('div');
+    div.className = `bbox ${b.name ? 'annotated' : 'unannotated'}`;
+    div.dataset.idx = idx;
+    applyBoxStyle(div, scaleBox(b, img));
+    div.addEventListener('mouseenter', () => showTooltip(idx));
+    div.addEventListener('mouseleave', hideTooltip);
+    div.addEventListener('click', () => selectElement(idx));
+    wrapper.appendChild(div);
+  });
+}
+
+function repositionBoxes(wrapper, img) {
+  wrapper.querySelectorAll('.bbox').forEach(div => {
+    const b = currentBboxes[Number(div.dataset.idx)];
+    if (b) applyBoxStyle(div, scaleBox(b, img));
+  });
+}
+
+function applyBoxStyle(div, pos) {
+  div.style.cssText = `left:${pos.left}px; top:${pos.top}px; width:${pos.width}px; height:${pos.height}px;`;
+}
+
+// ── Tooltip ────────────────────────────────────────────────────────────────
+function showTooltip(idx) {
+  const b = currentBboxes[idx];
+  if (!b) return;
+
+  let html = `<div class="tooltip-label">${esc(b.label)}</div>`;
+
+  if (b.name) {
+    html += `<div class="tooltip-name">${esc(b.name)}</div>`;
+  } else {
+    html += `<div class="no-anno-note">Not yet annotated</div>`;
+  }
+
+  if (b.intent && b.intent.length) {
+    html += `<div class="tooltip-section">Intents</div>
+      <ul class="intent-list">
+        ${b.intent.map(i => `<li>${esc(i)}</li>`).join('')}
+      </ul>`;
+  }
+
+  if (b.html_snippet) {
+    const snip = b.html_snippet.length > 220 ? b.html_snippet.slice(0, 217) + '…' : b.html_snippet;
+    html += `<div class="tooltip-section">HTML Snippet</div>
+      <div class="html-snippet">${esc(snip)}</div>`;
+  }
+
+  tooltip.innerHTML = html;
+  tooltip.classList.add('visible');
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ── Sidebar ────────────────────────────────────────────────────────────────
+function buildSidebar(bboxes) {
+  sidebar.style.display = '';
+  document.getElementById('sidebar-count').textContent = `(${bboxes.length})`;
+  filterQuery = '';
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-input').oninput = () => {
+    filterQuery = document.getElementById('search-input').value.toLowerCase();
+    renderSidebarItems();
+  };
+  renderSidebarItems();
+}
+
+function renderSidebarItems() {
+  elemList.innerHTML = '';
+  currentBboxes.forEach((b, idx) => {
+    const label = b.label || '';
+    const name  = b.name  || '';
+    if (filterQuery && !label.toLowerCase().includes(filterQuery) &&
+                       !name.toLowerCase().includes(filterQuery)) return;
+
+    const item = document.createElement('div');
+    item.className = `element-item ${b.name ? 'annotated' : 'unannotated'}${idx === activeIdx ? ' active' : ''}`;
+    item.dataset.idx = idx;
+    item.innerHTML = `
+      <span class="item-dot">●</span>
+      <div class="item-text">
+        <div class="item-label" title="${esc(label)}">${esc(label)}</div>
+        ${name ? `<div class="item-name">${esc(name)}</div>` : ''}
+      </div>`;
+    item.addEventListener('mouseenter', () => showTooltip(idx));
+    item.addEventListener('mouseleave', hideTooltip);
+    item.addEventListener('click', () => selectElement(idx));
+    elemList.appendChild(item);
+  });
+}
+
+function selectElement(idx) {
+  activeIdx = idx;
+
+  // Highlight box
+  document.querySelectorAll('.bbox').forEach(el =>
+    el.classList.toggle('active', Number(el.dataset.idx) === idx));
+
+  // Scroll image box into view
+  const boxEl = document.querySelector(`.bbox[data-idx="${idx}"]`);
+  if (boxEl) boxEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+
+  // Sidebar item
+  renderSidebarItems();                      // re-render to apply .active
+  const activeItem = elemList.querySelector('.element-item.active');
+  if (activeItem) activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>

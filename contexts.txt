@@ -1,0 +1,3 @@
+MacOS system, using VSCode with a Python project open
+Windows 11 desktop, Chrome browser showing Gmail
+Ubuntu terminal running htop with high CPU usage
