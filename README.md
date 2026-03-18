@@ -1,12 +1,32 @@
-# <img src="data/logo.png" alt="logo" width="32" style="vertical-align: middle;"> MolmoP-PointSyn
+<div align="center">
+  <img src="data/logo.svg" alt="MolmoPoint Logo" width="800" style="margin-left:'auto' margin-right:'auto' display:'block'"/>
+  <br>
+</div>
+<p align="center">
+  <a href="https://github.com/allenai/MolmoPoint-GUISyn/blob/main/LICENSE">
+    <img alt="GitHub License" src="https://img.shields.io/github/license/allenai/OLMo">
+  </a>
+  <a href="https://allenai.org/papers/molmo_point">
+    <img alt="Blog Post" src="https://img.shields.io/badge/MolmoPoint-blog-F0529C">
+  </a>
+  <a href="https://huggingface.co/allenai/MolmoPoint-GUI-8B">
+    <img alt="Model Checkpoints" src="https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-yellow">
+  </a>
+  <a href="https://huggingface.co/datasets/allenai/MolmoPoint-GUISyn">
+    <img alt="MolmoPoint-GUISyn" src="https://img.shields.io/badge/%F0%9F%A4%97%20HF-Datasets-green">
+  </a>
+  <a href="https://huggingface.co/spaces/allenai/MolmoPoint-GUI-8B-Demo">
+    <img alt="Demo" src="https://img.shields.io/badge/%F0%9F%A4%97%20HF-Demo-blue">
+  </a>
+</p>
 
 Synthetic grounding data generation pipeline for training GUI agents. Given a text context description (e.g., "MacOS system, using VSCode") or a reference screenshot image, the pipeline uses an LLM to generate self-contained HTML, renders it as a screenshot, automatically extracts bounding boxes for all visible UI elements, and then annotates each element with semantic names and interaction intents.
 
 ## Installation
 
 ```bash
-conda create --name pointsyn python=3.11
-conda activate pointsyn
+conda create --name guisyn python=3.11
+conda activate guisyn
 pip install -r requirements.txt
 playwright install chromium
 ```
@@ -147,7 +167,7 @@ Then open `http://localhost:8080/visualize.html` and enter an example ID to load
 ## Project Structure
 
 ```
-MolmoP-PointSyn/
+MolmoPoint-GUISyn/
 ├── generate.py                     # CLI: screenshot generation
 ├── annotate.py                     # CLI: bbox annotation
 ├── visualize.html                  # Browser-based data visualizer
