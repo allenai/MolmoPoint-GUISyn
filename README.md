@@ -6,8 +6,8 @@
   <a href="https://github.com/allenai/MolmoPoint-GUISyn/blob/main/LICENSE">
     <img alt="GitHub License" src="https://img.shields.io/github/license/allenai/OLMo">
   </a>
-  <a href="https://allenai.org/papers/molmo_point">
-    <img alt="Blog Post" src="https://img.shields.io/badge/MolmoPoint-blog-F0529C">
+  <a href="https://allenai.org/papers/molmopoint">
+    <img alt="Paper" src="https://img.shields.io/badge/MolmoPoint-blog-F0529C">
   </a>
   <a href="https://huggingface.co/allenai/MolmoPoint-GUI-8B">
     <img alt="Model Checkpoints" src="https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-yellow">
