@@ -189,10 +189,10 @@ If you use this codebase or our datasets in your work, please cite:
 
 ```bibtex
 @article{clark2026molmopoint,
-      title={Molmo-Point: Better Pointing for VLMs with Grounding Tokens},
-      author={Clark, Christopher and Yang, Yue and Park, Jae Sung and Ma, Zixian and Zhang, Jieyu and Tripathi, Rohun and Salehi, Mohammadreza and Lee, Sangho and Krishna, Ranjay},
-      journal={arXiv preprint},
-      year={2026}
+  title={MolmoPoint: Better Pointing for VLMs with Grounding Tokens},
+  author={Clark, Christopher and Yang, Yue and Park, Jae Sung and Ma, Zixian and Zhang, Jieyu and Tripathi, Rohun and Salehi, Mohammadreza and Lee, Sangho and Anderson, Taira and Han, Winson and others},
+  journal={arXiv preprint arXiv:2603.28069},
+  year={2026}
 }
 ```
 
