@@ -119,18 +119,86 @@ class HTMLBoundingBoxExtractor:
         }
 
         // 3. PREPARE DATA - Use TIGHT bounding box when possible
+        // For elements whose layout box is much wider than their actual content
+        // (e.g. block elements in flex/grid layouts), walk individual text nodes
+        // and inline replaced content to compute precise rendered bounds.
         let tightRect = rect;
-        const inlineTags = new Set(['a', 'button', 'label', 'span', 'b', 'i', 'em', 'strong', 'code', 'small', 'abbr', 'li', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p']);
-        if (inlineTags.has(tagName)) {
+
+        // Check if element has meaningful visual container styling
+        // (background, border, box-shadow) — if so, the full layout box IS
+        // the visual boundary and should not be shrunk.
+        const _bg = style.backgroundColor;
+        const hasBg = _bg && _bg !== 'rgba(0, 0, 0, 0)' && _bg !== 'transparent';
+        const hasBorder = style.borderStyle !== 'none' && parseFloat(style.borderWidth) > 0;
+        const hasShadow = style.boxShadow && style.boxShadow !== 'none';
+        const hasVisualBox = hasBg || hasBorder || hasShadow;
+
+        // Tags eligible for tight-boxing: text-bearing elements + generic
+        // containers that often hold text.  Interactive elements with their own
+        // visual affordance (buttons, inputs) are excluded.
+        const _tightTags = new Set([
+            'a', 'label', 'span', 'b', 'i', 'em', 'strong', 'code', 'small',
+            'abbr', 'li', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'p', 'div', 'section', 'article', 'dd', 'dt', 'figcaption',
+            'blockquote', 'cite', 'address', 'time', 'mark', 'q'
+        ]);
+        const _noTighten = new Set(['button', 'input', 'select', 'textarea', 'img', 'svg', 'video', 'canvas', 'iframe']);
+
+        const shouldTighten = _tightTags.has(tagName) && !hasVisualBox && !_noTighten.has(tagName);
+
+        if (shouldTighten) {
             try {
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+                // Walk every text node; collect its per-line rendered rects.
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
                 const range = document.createRange();
-                range.selectNodeContents(el);
-                const textRect = range.getBoundingClientRect();
-                if (textRect.width > 0 && textRect.height > 0) {
-                    const textArea = textRect.width * textRect.height;
-                    const elemArea = rect.width * rect.height;
-                    if (textArea < elemArea * 0.85) {
-                        tightRect = textRect;
+                let tn;
+                while (tn = walker.nextNode()) {
+                    if (!tn.textContent.trim()) continue;
+                    range.selectNode(tn);
+                    const rects = range.getClientRects();
+                    for (const r of rects) {
+                        if (r.width > 0 && r.height > 0) {
+                            minX = Math.min(minX, r.x);
+                            minY = Math.min(minY, r.y);
+                            maxX = Math.max(maxX, r.x + r.width);
+                            maxY = Math.max(maxY, r.y + r.height);
+                        }
+                    }
+                }
+
+                // Also include inline replaced content (images, icons, SVGs)
+                // so the box wraps everything the user "sees" in this element.
+                const inlineContent = el.querySelectorAll('img, svg, i, [class*="icon"]');
+                for (const child of inlineContent) {
+                    const cr = child.getBoundingClientRect();
+                    if (cr.width > 0 && cr.height > 0) {
+                        minX = Math.min(minX, cr.x);
+                        minY = Math.min(minY, cr.y);
+                        maxX = Math.max(maxX, cr.x + cr.width);
+                        maxY = Math.max(maxY, cr.y + cr.height);
+                    }
+                }
+
+                if (minX < Infinity && maxX > minX && maxY > minY) {
+                    const tW = maxX - minX;
+                    const tH = maxY - minY;
+                    const tArea = tW * tH;
+                    const eArea = rect.width * rect.height;
+
+                    // Use tight bounds when meaningfully smaller (>5% reduction).
+                    // A small 2px padding prevents overly snug boxes.
+                    if (tArea < eArea * 0.95) {
+                        const PAD = 2;
+                        tightRect = {
+                            x:      minX - PAD,
+                            y:      minY - PAD,
+                            width:  tW + PAD * 2,
+                            height: tH + PAD * 2,
+                            right:  maxX + PAD,
+                            bottom: maxY + PAD
+                        };
                     }
                 }
             } catch (e) {}
